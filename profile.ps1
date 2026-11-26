@@ -26,6 +26,14 @@
 # - pwsh wasn't started with -NonInteractive (-noni).
 # - The session isn't inside Vim (whose :terminal sets VIM) or Emacs
 #   (INSIDE_EMACS), or already inside tmux or psmux.
+# - pwsh isn't running elevated (as administrator). The shells in a psmux
+#   session belong to the psmux server, not to the client that attaches to
+#   it, and both elevated and unelevated clients find the server through
+#   the same files in ~/.psmux. An elevated console would therefore attach
+#   to an unelevated server and show only unelevated shells. Worse, if an
+#   elevated console started the server, an unelevated terminal could
+#   attach later and get elevated shells without a UAC prompt. Elevated
+#   consoles therefore get a plain pwsh session.
 #
 # pwsh accepts options beginning with -, -- or /, and ignores their case,
 # as -match does.
@@ -48,12 +56,15 @@ $cmdArgs = @([Environment]::GetCommandLineArgs() | Select-Object -Skip 1)
 $runsCommand = @($cmdArgs -match '^(-{1,2}|/)(c|command|ec|encodedcommand|f|file)$').Count -gt 0 -and
                @($cmdArgs -match '^(-{1,2}|/)(noe|noexit)$').Count -eq 0
 $nonInteractive = @($cmdArgs -match '^(-{1,2}|/)(noni|noninteractive)$').Count -gt 0
+$elevated = ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop') -and
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+  ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if ($Host.Name -eq 'ConsoleHost' -and
     -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected -and
-    -not $runsCommand -and -not $nonInteractive -and
+    -not $runsCommand -and -not $nonInteractive -and -not $elevated -and
     -not $env:VIM -and -not $env:INSIDE_EMACS -and
     -not $env:TMUX -and -not $env:PSMUX_SESSION -and -not $env:PSMUX_ACTIVE) {
   psmux new -A -s main
   if ($?) { [Environment]::Exit(0) }
 }
-Remove-Variable cmdArgs, runsCommand, nonInteractive
+Remove-Variable cmdArgs, runsCommand, nonInteractive, elevated
