@@ -438,6 +438,15 @@ if has('termguicolors')
     let &t_8f = "\<Esc>[38;2;%lu;%lu;%lum"
     let &t_8b = "\<Esc>[48;2;%lu;%lu;%lum"
   endif
+
+  " The Windows console interface reports t_Co=16 even when 'termguicolors'
+  " is on. zenburn.vim stops loading (it runs :finish) when Vim is not the GUI
+  " and t_Co is 255 or less, so without this line the Windows console would get
+  " no color scheme at all. A console with virtual terminal sequences (which
+  " has('vcon') requires, above) can display 256 colors.
+  if &term ==# 'win32' && &t_Co < 256
+    set t_Co=256
+  endif
 endif
 
 " Use industry in the Cygwin console ('term' is cygwin) and in a Windows
